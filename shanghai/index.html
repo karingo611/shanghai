@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>上海観光 | Shanghai Travel Guide</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+            line-height: 1.7;
+            color: #333;
+            background-color: #fff9f5;
+            background-image: 
+                url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23c41e3a' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"),
+                radial-gradient(circle at 10% 20%, rgba(196, 30, 58, 0.06) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(218, 165, 32, 0.07) 0%, transparent 40%);
+            background-attachment: fixed;
+        }
+        .lang-switch {
+            position: absolute; top: 18px; right: 18px; z-index: 10;
+            display: flex; gap: 6px; background: rgba(255,255,255,0.2);
+            padding: 5px; border-radius: 30px; backdrop-filter: blur(4px);
+        }
+        .lang-btn {
+            border: none; background: transparent; color: white;
+            padding: 6px 14px; border-radius: 20px; font-size: 0.9rem; cursor: pointer;
+        }
+        .lang-btn.active { background: white; color: #c41e3a; font-weight: 600; }
+        header {
+            background: linear-gradient(135deg, #c41e3a 0%, #9b1b30 60%, #6d101c 100%);
+            color: white; text-align: center; padding: 55px 20px 45px; position: relative; overflow: hidden;
+        }
+        header::before {
+            content: ""; position: absolute; inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Ctext x='10' y='50' font-size='28' fill='rgba(255,255,255,0.07)' font-family='serif'%3E福%3C/text%3E%3C/svg%3E");
+            opacity: 0.8;
+        }
+        header h1 { font-size: 2.8rem; letter-spacing: 6px; margin-bottom: 10px; text-shadow: 0 3px 10px rgba(0,0,0,0.25); position: relative; }
+        .subtitle { font-size: 1.1rem; background: rgba(255,255,255,0.18); display: inline-block; padding: 7px 22px; border-radius: 40px; position: relative; }
+        .profile {
+            text-align: center; background: white; max-width: 440px; margin: -40px auto 55px;
+            padding: 30px 24px; border-radius: 28px; box-shadow: 0 14px 35px rgba(196, 30, 58, 0.15);
+            border: 3px solid #fce4e6; position: relative; z-index: 2;
+        }
+        .profile img { width: 130px; height: 130px; border-radius: 50%; object-fit: cover; border: 5px solid #c41e3a; margin-bottom: 14px; box-shadow: 0 6px 18px rgba(196, 30, 58, 0.25); }
+        .profile p { font-size: 1.1rem; color: #c41e3a; font-weight: 600; }
+        .section { max-width: 1120px; margin: 0 auto 70px; padding: 0 18px; }
+        .section-title { text-align: center; margin-bottom: 12px; }
+        .section-title h2 { display: inline-block; color: #c41e3a; font-size: 1.9rem; position: relative; padding: 0 16px; }
+        .section-title h2::before, .section-title h2::after { content: "◆"; color: #daa520; font-size: 0.85rem; margin: 0 6px; }
+        .section-desc { text-align: center; color: #777; margin-bottom: 35px; font-size: 0.98rem; }
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 26px; }
+        .card {
+            background: white; border-radius: 22px; overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.07); transition: all 0.3s ease;
+            border: 2px solid #f8e8e8; cursor: pointer;
+        }
+        .card:hover { transform: translateY(-10px); box-shadow: 0 20px 40px rgba(196, 30, 58, 0.15); border-color: #f5c6cb; }
+        .card-img { overflow: hidden; height: 220px; }
+        .card-img img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s; }
+        .card:hover .card-img img { transform: scale(1.08); }
+        .card-body { padding: 20px; }
+        .card-body h3 { color: #c41e3a; font-size: 1.25rem; margin-bottom: 8px; font-weight: 700; }
+        .card-body .price { display: inline-block; background: #fff3cd; color: #b8860b; font-size: 0.88rem; font-weight: 600; padding: 3px 12px; border-radius: 20px; margin-bottom: 10px; }
+        .card-body p { font-size: 0.94rem; color: #555; line-height: 1.65; }
+        .click-hint { display: inline-block; margin-top: 10px; font-size: 0.82rem; color: #c41e3a; font-weight: 600; }
+        .hanfu-note { background: linear-gradient(135deg, #fff5f5, #fffaf0); border-radius: 20px; padding: 24px 28px; margin-top: 40px; border: 2px dashed #f5c6cb; font-size: 0.96rem; }
+        .hanfu-note p { margin-bottom: 6px; }
+        .hanfu-note strong { color: #c41e3a; }
+        footer { text-align: center; padding: 40px 20px; background: linear-gradient(135deg, #c41e3a, #8b1a2b); color: white; font-size: 1.05rem; }
+        .lang-en { display: none; }
+        body.en .lang-ja { display: none; }
+        body.en .lang-en { display: block; }
+        #map { width: 100%; height: 480px; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.1); border: 2px solid #f8e8e8; background: #f0f0f0; z-index: 1; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; justify-content: center; align-items: center; z-index: 1000; padding: 20px; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: white; border-radius: 24px; max-width: 620px; width: 100%; max-height: 85vh; overflow-y: auto; padding: 32px 28px; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.25); animation: modalIn 0.3s ease; }
+        @keyframes modalIn { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        .modal-close { position: absolute; top: 16px; right: 18px; background: #f5f5f5; border: none; width: 36px; height: 36px; border-radius: 50%; font-size: 1.3rem; cursor: pointer; color: #666; }
+        .modal-close:hover { background: #c41e3a; color: white; }
+        .modal h2 { color: #c41e3a; font-size: 1.6rem; margin-bottom: 18px; padding-right: 40px; }
+        .modal h3 { color: #c41e3a; font-size: 1.1rem; margin: 18px 0 8px; border-left: 4px solid #daa520; padding-left: 10px; }
+        .modal p { font-size: 0.97rem; color: #444; line-height: 1.75; margin-bottom: 8px; }
+        @media (max-width: 600px) {
+            header h1 { font-size: 2.1rem; letter-spacing: 3px; }
+            .card-img { height: 190px; }
+            .profile { margin: -30px 16px 45px; }
+            .lang-switch { top: 12px; right: 12px; }
+            #map { height: 360px; }
+            .modal { padding: 24px 20px; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="lang-switch">
+            <button class="lang-btn active" onclick="setLang('ja')">日本語</button>
+            <button class="lang-btn" onclick="setLang('en')">English</button>
+        </div>
+        <h1><span class="lang-ja">上海観光</span><span class="lang-en">Shanghai Travel</span></h1>
+        <p class="subtitle"><span class="lang-ja">初めての上海でも迷わない！厳選ガイド</span><span class="lang-en">A curated guide for first-time visitors</span></p>
+    </header>
+
+    <div class="profile">
+        <img src="myself.jpg" alt="プロフィール">
+        <p><span class="lang-ja">こんにちは！卒業旅行先はおきまりですか？</span><span class="lang-en">Hi! Have you decided on your graduation trip destination?</span></p>
+    </div>
+
+    <section class="section">
+        <div class="section-title"><h2><span class="lang-ja">厳選スポット地図</span><span class="lang-en">Must-Visit Spots Map</span></h2></div>
+        <p class="section-desc"><span class="lang-ja">8つのおすすめスポットの位置関係がひと目でわかります</span><span class="lang-en">See the locations of the 8 recommended spots at a glance</span></p>
+        <div id="map"></div>
+    </section>
+
+    <section class="section">
+        <div class="section-title"><h2><span class="lang-ja">絶対見に行ってほしいとこ</span><span class="lang-en">Must-Visit Spots</span></h2></div>
+        <p class="section-desc"><span class="lang-ja">カードをクリックすると詳しい歴史や豆知識が見られます</span><span class="lang-en">Click a card to see history and fun facts</span></p>
+        <div class="card-grid" id="spots-grid"></div>
+    </section>
+
+    <section class="section">
+        <div class="section-title"><h2><span class="lang-ja">絶対食べてほしい</span><span class="lang-en">Must-Eat Food</span></h2></div>
+        <p class="section-desc"><span class="lang-ja">カードをクリックすると詳しい情報が見られます</span><span class="lang-en">Click a card for more details</span></p>
+        <div class="card-grid" id="food-grid"></div>
+    </section>
+
+    <section class="section">
+        <div class="section-title"><h2><span class="lang-ja">ワンホン写真スポット｜豫園漢服</span><span class="lang-en">Photo Spots｜Hanfu at Yu Garden</span></h2></div>
+        <p class="section-desc"><span class="lang-ja">カードをクリックするとスタイルの詳細が見られます</span><span class="lang-en">Click a card for style details</span></p>
+        <div class="card-grid" id="hanfu-grid"></div>
+        <div class="hanfu-note">
+            <p><strong class="lang-ja">場所：</strong><span class="lang-ja">上海・豫園近く</span><strong class="lang-en">Location: </strong><span class="lang-en">Near Yu Garden, Shanghai</span></p>
+            <p><strong class="lang-ja">内容：</strong><span class="lang-ja">精緻なメイク ＋ 衣装選択 ＋ 小道具 ＋ 外景撮影 ＋ データ ＋ レタッチまで一式</span><strong class="lang-en">Includes: </strong><span class="lang-en">Makeup + costume + props + outdoor shooting + data + retouching</span></p>
+            <p><strong class="lang-ja">価格帯：</strong><span class="lang-ja">三桁（比較的お手頃）</span><strong class="lang-en">Price range: </strong><span class="lang-en">Three-digit RMB (relatively affordable)</span></p>
+        </div>
+    </section>
+
+    <footer>
+        <p><span class="lang-ja">卒業旅行、思いっきり楽しんできてください！</span><span class="lang-en">Have an amazing graduation trip!</span></p>
+    </footer>
+
+    <div class="modal-overlay" id="modal" onclick="closeModal(event)">
+        <div class="modal" id="modalContent"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const spotsData = [
+            { id: "bund", img: "waitan.webp", titleJa: "01. 外灘（Wàitān）", titleEn: "01. The Bund",
+              shortJa: "上海の顔。歴史的建築と近代的スカイラインが同時に楽しめる場所です。", shortEn: "The iconic face of Shanghai where history meets the modern skyline.",
+              historyJa: "19世紀半ば、上海が開港した後に形成された水辺のエリアです。欧米の銀行や商社が立ち並び、「東方のウォール街」と呼ばれました。", historyEn: "Formed in the mid-19th century after Shanghai opened as a port. Western banks lined the waterfront, earning it the nickname “Wall Street of the East.”",
+              highlightJa: "対岸の超高層ビル群と歴史的建築のコントラスト。夕方からのライトアップは必見です。", highlightEn: "The dramatic contrast between historic buildings and the modern skyline. Evening light-up is unforgettable.",
+              triviaJa: "「バンド」はインド経由で伝わった英語の“bund”（堤防）に由来します。", triviaEn: "The name “Bund” comes from an old word meaning embankment." },
+            { id: "lujiazui", img: "lujiazui.webp", titleJa: "02. 陸家嘴（Lùjiāzuǐ）", titleEn: "02. Lujiazui",
+              shortJa: "上海の金融と未来を象徴するエリア。超高層ビル群が印象的です。", shortEn: "The financial heart of Shanghai with its dramatic skyline.",
+              historyJa: "1990年代から本格的に開発が始まった新しい金融エリアです。それまでは農地や工場地帯でした。", historyEn: "Large-scale development began in the 1990s. Before that it was mostly farmland.",
+              highlightJa: "東方明珠・上海タワー・上海ワールドフィナンシャルセンターの「三件套」を一望できる歩道橋がおすすめ。", highlightEn: "Best view from the circular bridge of the famous “three-piece set” towers.",
+              triviaJa: "上海タワーは中国一高いビルで約632メートルあります。", triviaEn: "Shanghai Tower is the tallest building in China at about 632 meters." },
+            { id: "disney", img: "shanghaidisney.jpg", titleJa: "03. 上海ディズニーリゾート（Shànghǎi Díshìní）", titleEn: "03. Shanghai Disneyland",
+              shortJa: "中国本土で唯一のディズニー。花火とパレードが特に感動的です。", shortEn: "The only Disney resort in mainland China. Fireworks are unforgettable.",
+              historyJa: "2016年にオープンした中国本土初のディズニーリゾートです。中国文化を取り入れたデザインが特徴です。", historyEn: "Opened in 2016 as the first Disney resort in mainland China, blending Disney with Chinese elements.",
+              highlightJa: "夜の花火ショーとパレードは特に感動的。一日中楽しめます。", highlightEn: "Nighttime fireworks and parade are highlights. Easily fills a full day.",
+              triviaJa: "ここの城は世界のディズニー城の中で最も大きいです。", triviaEn: "The castle here is the largest among all Disney parks." },
+            { id: "yuyuan", img: "chenghangmiao.jpg", titleJa: "04. 城隍廟（豫園）（Chénghuángmiào / Yùyuán）", titleEn: "04. Yu Garden",
+              shortJa: "老上海の雰囲気が残るエリア。夜の提灯ライトアップが特に美しいです。", shortEn: "Old Shanghai atmosphere with beautiful night lanterns.",
+              historyJa: "豫園は明の時代（1559年頃）に作られた私邸の庭園です。城隍廟とともに老上海の雰囲気を残しています。", historyEn: "Yu Garden was built around 1559 during the Ming Dynasty as a private garden.",
+              highlightJa: "昼間は庭園、夜は赤い提灯の幻想的な景色が楽しめます。", highlightEn: "Day for the garden beauty, night for the magical red lanterns.",
+              triviaJa: "豫園の名前は「楽しみを先にする」という意味から来ています。", triviaEn: "The name “Yu” relates to the idea of preparing pleasure." },
+            { id: "anfu", img: "anfulu.jpg", titleJa: "05. 安福路（Ānfúlù）", titleEn: "05. Anfu Road",
+              shortJa: "上海らしいおしゃれな通り。カフェ巡りにぴったりです。", shortEn: "One of Shanghai’s most stylish streets, perfect for café hopping.",
+              historyJa: "かつては静かな住宅街でしたが、2010年代からおしゃれな店が増え人気エリアになりました。", historyEn: "Once a quiet residential street, it became popular in the 2010s with stylish cafés and boutiques.",
+              highlightJa: "木々に囲まれた通りを歩きながらカフェや小さな店を巡るのが醍醐味です。", highlightEn: "Strolling under the trees and stopping at cafés is the main charm.",
+              triviaJa: "フランス租界の名残を感じられるエリアの一つです。", triviaEn: "Still carries a faint European atmosphere from the former French Concession." },
+            { id: "tianzifang", img: "tianzifang.jpg", titleJa: "06. 田子坊（Tiánzǐfāng）", titleEn: "06. Tianzifang",
+              shortJa: "石庫門の路地に広がるアートと雑貨の街。散策が楽しいです。", shortEn: "An artsy maze of old alleys filled with shops and cafés.",
+              historyJa: "もともと工場や住宅の路地裏でしたが、1990年代後半からアーティストが集まり観光地化しました。", historyEn: "Originally an ordinary residential area. Artists moved in during the late 1990s.",
+              highlightJa: "細い路地を迷いながら歩くのが楽しいです。", highlightEn: "Getting a little lost in the narrow alleys is part of the fun.",
+              triviaJa: "名前は近くに住んでいた画家・田子が由来という説があります。", triviaEn: "The name is said to be connected to an artist named Tianzi." },
+            { id: "museum", img: "shanghaibuowuguan.jpg", titleJa: "07. 上海博物館（Shànghǎi Bówùguǎn）", titleEn: "07. Shanghai Museum",
+              shortJa: "中国の歴史と芸術を無料で楽しめる貴重な博物館です。", shortEn: "A free museum showcasing Chinese history and art.",
+              historyJa: "1952年開館。現在の建物は1996年完成で、古代の青銅器「鼎」をモチーフにしています。", historyEn: "Opened in 1952. The current building (1996) is designed to resemble an ancient bronze vessel.",
+              highlightJa: "青銅器・陶磁器・書画のコレクションが充実。入場無料（要予約）。", highlightEn: "Strong collections of bronzes, ceramics and calligraphy. Free entry with reservation.",
+              triviaJa: "建物の形が「天円地方」という古代中国の宇宙観を表しているとも言われます。", triviaEn: "The shape is said to represent the ancient idea of “round heaven and square earth.”" },
+            { id: "jingansi", img: "jinganshi.jpg", titleJa: "08. 静安寺（Jìngānsì）", titleEn: "08. Jing’an Temple",
+              shortJa: "大都会の中に突然現れる金色の寺院。コントラストが美しいです。", shortEn: "A golden temple standing dramatically among modern skyscrapers.",
+              historyJa: "起源は3世紀まで遡ると言われる古い寺院です。現在の建物は近年再建されたものが中心です。", historyEn: "Origins are said to date back to the 3rd century. Most current structures are modern reconstructions.",
+              highlightJa: "金色の屋根と高層ビルのコントラストが最大の見どころ。地下鉄直結で便利です。", highlightEn: "The contrast between golden roofs and skyscrapers is the highlight. Direct metro access.",
+              triviaJa: "「静安」は「静かに安らかに」という意味。都心なのに中は不思議と静かです。", triviaEn: "“Jing’an” means peaceful and tranquil. Surprisingly calm inside." }
+        ];
+
+        const foodData = [
+            { id: "food1", img: "xiehuangmian.jpg", titleJa: "1. 李百蟹・蟹黄面（Lǐ Bǎixiè · Xièhuángmiàn）", titleEn: "1. Li Baixie Crab Roe Noodles", priceJa: "一人あたり 80元〜", priceEn: "From ¥80",
+              shortJa: "外灘近く。蟹の味噌を贅沢に使った濃厚な麺が人気です。", shortEn: "Near the Bund. Rich crab roe noodles.",
+              historyJa: "蟹の味噌（蟹黄）をふんだんに使った上海らしい贅沢麺です。外灘から近い立地で観光客にも人気があります。", historyEn: "A luxurious Shanghainese noodle dish rich in crab roe. Convenient location near the Bund makes it popular with visitors.",
+              highlightJa: "濃厚な蟹の風味と、見た目もきれいなデザートが楽しめます。", highlightEn: "Rich crab flavor and beautiful desserts that are also photogenic.",
+              triviaJa: "蟹黄はメスのカニの卵巣と肝を使ったもので、秋が最も旬とされています。", triviaEn: "Crab roe comes from the female crab and is considered best in autumn." },
+            { id: "food2", img: "waitanjiayan.jpg", titleJa: "2. 外灘家宴・上海菜（Wàitān Jiāyàn · Shànghǎicài）", titleEn: "2. Bund Family Banquet", priceJa: "一人あたり 110元〜", priceEn: "From ¥110",
+              shortJa: "窓から東方明珠が見える本帮菜のお店。", shortEn: "Shanghainese cuisine with tower views.",
+              historyJa: "本帮菜（上海の家庭料理をベースにした料理）を、景色の良い場所で提供するお店です。", historyEn: "Serves classic Shanghainese home-style cuisine with excellent views.",
+              highlightJa: "東方明珠を眺めながらの食事は特別感があります。", highlightEn: "Dining with a view of the Oriental Pearl Tower feels special.",
+              triviaJa: "本帮菜は「濃い味付け・甘い味」が特徴の上海料理です。", triviaEn: "Shanghainese cuisine is known for rich and slightly sweet flavors." },
+            { id: "food3", img: "hugongguan.webp", titleJa: "3. 滬公館・上海菜（Hù Gōngguǎn · Shànghǎicài）", titleEn: "3. Hu Gong Guan", priceJa: "一人あたり 90元〜", priceEn: "From ¥90",
+              shortJa: "本格的な上海本帮菜。紅焼肉が特においしいです。", shortEn: "Authentic Shanghainese home-style cooking.",
+              historyJa: "地元の人にも人気の本格派。伝統的な味をしっかり守れています。", historyEn: "Popular among locals for keeping traditional flavors authentic.",
+              highlightJa: "紅焼肉のとろける食感と、白切鶏のシンプルな旨みが印象的です。", highlightEn: "Melt-in-your-mouth red-braised pork and simple boiled chicken are highlights.",
+              triviaJa: "「滬」は上海の別名です。", triviaEn: "“Hu” is another name for Shanghai." },
+            { id: "food4", img: "changfacanying.jpg", titleJa: "4. 長発餐飲（Chángfā Cānyǐn）", titleEn: "4. Changfa Skewers", priceJa: "一人あたり 25元〜", priceEn: "From ¥25",
+              shortJa: "30年近く続く老舗の串揚げ屋。", shortEn: "A nearly 30-year-old local skewer shop.",
+              historyJa: "長い間地元の人に愛されてきた串揚げの名店です。観光客向けというより日常の味です。", historyEn: "A long-time local favorite for skewers, more everyday than touristy.",
+              highlightJa: "大きな串がコスパ良く、煙の香ばしい雰囲気も魅力です。", highlightEn: "Generous portions and a smoky, authentic atmosphere.",
+              triviaJa: "地元の人は「軽く飲むときのつまみ」としてもよく利用します。", triviaEn: "Locals often come here for casual drinks and snacks." },
+            { id: "food5", img: "danbing.webp", titleJa: "5. 老上海記憶蛋餅（Lǎo Shànghǎi Jìyì Dànbǐng）", titleEn: "5. Old Shanghai Egg Pancake", priceJa: "一人あたり 10元〜", priceEn: "From ¥10",
+              shortJa: "ふわっと柔らかい皮に卵と葱がたっぷり。", shortEn: "Soft pancake with egg and spring onion.",
+              historyJa: "上海の伝統的な朝食スタイルを今に伝えるお店です。", historyEn: "Keeps the traditional Shanghai breakfast style alive.",
+              highlightJa: "シンプルなのに満足感があり、朝や小腹が空いた時にぴったりです。", highlightEn: "Simple yet satisfying — perfect for breakfast or a snack.",
+              triviaJa: "蛋餅は台湾や上海で親しまれる軽食で、屋台文化の代表格です。", triviaEn: "Egg pancakes are a classic street-food style breakfast." },
+            { id: "food6", img: "lihouchasi.webp", titleJa: "6. 礼厚茶肆（Lǐhòu Chásì）", titleEn: "6. Lihou Tea House", priceJa: "一人あたり 20元〜", priceEn: "From ¥20",
+              shortJa: "茶葉の香りがしっかりしたドリンクが楽しめます。", shortEn: "Tea drinks with strong authentic aroma.",
+              historyJa: "茶葉の持ち味を活かしたドリンクが特徴の比較的新しいお店です。", historyEn: "A relatively new shop focusing on drinks that highlight real tea flavor.",
+              highlightJa: "甘さ控えめで飲みやすく、抹茶系も濃厚です。", highlightEn: "Not overly sweet, and the matcha options are rich.",
+              triviaJa: "「茶肆」は昔ながらのお茶屋さんを意味する言葉です。", triviaEn: "“Chasi” is an old word meaning tea house." },
+            { id: "food7", img: "meixindianxindian.jpg", titleJa: "7. 美新点心（Měixīn Diǎnxīn）", titleEn: "7. Meixin Dim Sum", priceJa: "一人あたり 22元〜", priceEn: "From ¥22",
+              shortJa: "昔ながらの小吃が揃う老舗。", shortEn: "Classic local snacks and noodles.",
+              historyJa: "地元の人に長く愛されてきた平価なお店です。観光客向けというより日常使いの味です。", historyEn: "A long-standing affordable eatery loved by locals more than tourists.",
+              highlightJa: "拌面や餛飩が特に人気で、値段も手頃です。", highlightEn: "Mixed noodles and wontons are especially popular and good value.",
+              triviaJa: "「点心」はもともと軽い食事やおやつを指す言葉です。", triviaEn: "“Dianxin” originally means light meals or snacks." },
+            { id: "food8", img: "baituobingan.webp", titleJa: "8. 花園飯店 白脱餅乾（Huāyuán Fàndiàn Báituō Bǐnggān）", titleEn: "8. Garden Hotel Butter Cookies", priceJa: "一人あたり 60元〜", priceEn: "From ¥60",
+              shortJa: "老舗ホテルのバタークッキー。お土産にもおすすめ。", shortEn: "Butter cookies from a historic hotel. Great souvenir.",
+              historyJa: "上海の老舗ホテルが長年作っている伝統的なバタークッキーです。", historyEn: "A traditional butter cookie long made by a historic Shanghai hotel.",
+              highlightJa: "香ばしいバターの風味とサクサク食感がクセになります。", highlightEn: "Rich buttery aroma and crispy texture that keeps you coming back.",
+              triviaJa: "「白脱」はバターの古い音訳です。", triviaEn: "“Baituo” is an old transliteration of the word “butter.”" },
+            { id: "food9", img: "shengjianmantou.jpg", titleJa: "9. 大壺春 生煎（Dàhúchūn Shēngjiān）", titleEn: "9. Dahu Chun Shengjian", priceJa: "一人あたり 20元〜", priceEn: "From ¥20",
+              shortJa: "上海名物の生煎。底が香ばしく肉汁たっぷり。", shortEn: "Classic Shanghai shengjianbao with crispy bottom.",
+              historyJa: "上海を代表する小吃の一つ。発酵した皮を焼いて作るのが特徴です。", historyEn: "One of Shanghai’s signature snacks, made with fermented dough that is pan-fried.",
+              highlightJa: "底の香ばしさと、噛んだ瞬間にあふれる肉汁が魅力です。熱々をその場で食べるのが一番。", highlightEn: "Crispy bottom and juicy filling. Best eaten hot on the spot.",
+              triviaJa: "生煎は「焼き小籠包」のような存在で、上海の朝の定番です。", triviaEn: "Shengjian is like a pan-fried relative of xiaolongbao and a Shanghai breakfast classic." }
+        ];
+
+        const hanfuData = [
+            { id: "hanfu1", img: "hongse.jpg", titleJa: "1. 紅色神女（Hóngsè Shénnǚ）", titleEn: "1. Crimson Goddess",
+              shortJa: "鮮やかな赤を基調にした華やかなスタイル。夜の提灯に特に映えます。", shortEn: "Vibrant red style that shines under night lanterns.",
+              historyJa: "赤は中国で最も縁起の良い色とされ、喜びや繁栄を象徴します。漢服でも特に華やかな印象を与える色です。", historyEn: "Red is the most auspicious color in Chinese culture, symbolizing joy and prosperity.",
+              highlightJa: "金色の装飾との組み合わせで、夜景の中でも気品が出ます。初めての撮影でも映えやすい定番スタイルです。", highlightEn: "Paired with gold accessories, it looks elegant even at night. A safe and photogenic choice for beginners.",
+              triviaJa: "赤い漢服は結婚式やお祝いの場でもよく選ばれます。", triviaEn: "Red hanfu is also popular for weddings and celebrations." },
+            { id: "hanfu2", img: "gongzhu.jpg", titleJa: "2. 亡国公主（Wángguó Gōngzhǔ）", titleEn: "2. Fallen Princess",
+              shortJa: "物語のある少し悲しげな雰囲気が魅力。", shortEn: "A slightly melancholic and dramatic style.",
+              historyJa: "歴史上の悲劇的な公主や物語をモチーフにした雰囲気のスタイルです。ドラマチックな世界観が楽しめます。", historyEn: "Inspired by tragic princess stories from history and literature, creating a dramatic atmosphere.",
+              highlightJa: "濃いめのメイクと赤い衣装で、写真に物語性が出ます。", highlightEn: "Deeper makeup and red tones give photos a strong story-like feeling.",
+              triviaJa: "「亡国公主」は特定の人物というより、雰囲気を表す人気のコンセプトネームです。", triviaEn: "“Fallen Princess” is more of a popular atmosphere concept than a specific historical figure." },
+            { id: "hanfu3", img: "shoutuipuo.png", titleJa: "3. 手推波（Shǒutuībō）", titleEn: "3. Retro Wave",
+              shortJa: "民国時代を思わせるレトロなスタイル。", shortEn: "Retro style inspired by the Republican era.",
+              historyJa: "1920〜30年代の上海を思わせる、レトロでお嬢様らしい雰囲気のスタイルです。", historyEn: "Evokes the elegant young ladies of 1920s–30s Shanghai.",
+              highlightJa: "巻き髪に赤い花を添えると、一気に時代感が出ます。", highlightEn: "Curled hair with a red flower instantly creates a period feeling.",
+              triviaJa: "民国期の上海は「東方パリ」と呼ばれ、ファッションの最先端でした。", triviaEn: "Republican-era Shanghai was called the “Paris of the East” and led fashion trends." },
+            { id: "hanfu4", img: "kongque.png", titleJa: "4. 孔雀神女（Kǒngquè Shénnǚ）", titleEn: "4. Peacock Goddess",
+              shortJa: "青緑を基調にした重厚で神秘的なスタイル。", shortEn: "Rich teal-green style with a mysterious feel.",
+              historyJa: "孔雀は美しさと気品の象徴です。青緑の色合いは自然や神秘を連想させます。", historyEn: "The peacock symbolizes beauty and dignity. Teal-green tones suggest nature and mystery.",
+              highlightJa: "装飾が多く、一見して高級感があります。クールな印象に仕上げたい人向けです。", highlightEn: "Elaborate accessories give a luxurious look. Great for a cool, elegant vibe.",
+              triviaJa: "孔雀の羽の模様は「魔除け」の意味を持つとされています。", triviaEn: "Peacock feather patterns were traditionally believed to ward off evil." },
+            { id: "hanfu5", img: "datangfeng.png", titleJa: "5. 大唐風（Dàtángfēng）", titleEn: "5. Tang Dynasty Style",
+              shortJa: "唐代の華やかなスタイル。存在感があります。", shortEn: "Gorgeous Tang Dynasty style with strong presence.",
+              historyJa: "唐の時代は中国史上最も開放的で華やかな文化を誇った時期です。服装も豊かで装飾的でした。", historyEn: "The Tang Dynasty was one of the most open and culturally rich periods in Chinese history.",
+              highlightJa: "高い髪飾りと鮮やかな色使いが特徴。存在感のある写真が残せます。", highlightEn: "High hair ornaments and vivid colors create strong presence in photos.",
+              triviaJa: "唐の女性は比較的自由で、厚い化粧や華やかな服装を好んだとされています。", triviaEn: "Tang women enjoyed relatively more freedom and favored bold makeup and clothing." },
+            { id: "hanfu6", img: "qianjing.png", titleJa: "6. 留洋千金（Liúyáng Qiānjīn）", titleEn: "6. Overseas Young Lady",
+              shortJa: "レースやヴェールを使った柔らかく上品なスタイル。", shortEn: "Soft and elegant with lace and veils.",
+              historyJa: "近代に海外留学したお嬢様をイメージした、東洋と西洋が混ざった雰囲気のスタイルです。", historyEn: "Inspired by young women who studied overseas in the modern era, blending Eastern and Western aesthetics.",
+              highlightJa: "白や淡い色が中心で、優しく清楚な印象に仕上がります。友だちと撮るのにも人気です。", highlightEn: "Mostly white and pastel tones for a gentle, pure look. Popular for photos with friends.",
+              triviaJa: "「留洋」は昔「海外に留学する」という意味で使われた言葉です。", triviaEn: "“Liuyang” is an old term meaning studying overseas." },
+            { id: "hanfu7", img: "xiaotangfeng.png", titleJa: "7. 小唐風（Xiǎotángfēng）", titleEn: "7. Little Tang Style",
+              shortJa: "大唐風をより可愛らしくアレンジしたスタイル。", shortEn: "A cuter, brighter version of the Tang style.",
+              historyJa: "大唐風の華やかさを残しつつ、より親しみやすく可愛らしくアレンジした現代的なスタイルです。", historyEn: "A modern, cuter adaptation that keeps Tang richness but feels more approachable.",
+              highlightJa: "明るく鮮やかな色合いで、元気で甘い印象の写真が撮れます。", highlightEn: "Bright colors create a lively and sweet impression.",
+              triviaJa: "若い世代に特に人気が高く、写真映えも抜群です。", triviaEn: "Especially popular among younger people and very photogenic." },
+            { id: "hanfu8", img: "huasheng.png", titleJa: "8. 帷帽花神（Wéimào Huāshén）", titleEn: "8. Veiled Flower Goddess",
+              shortJa: "薄いヴェールの帽子が幻想的で美しいです。", shortEn: "Dreamy style with a light veiled hat.",
+              historyJa: "帷帽は古代に使われたつば広の帽子で、顔を隠す布が付いていました。神秘的な雰囲気を演出します。", historyEn: "The veiled hat was used in ancient times. The hanging fabric creates a mysterious atmosphere.",
+              highlightJa: "歩くたびに布が揺れる様子が幻想的で、動きのある写真も綺麗に残せます。", highlightEn: "The fabric sways as you walk, making movement shots especially beautiful.",
+              triviaJa: "帷帽はもともと外出時の埃避けや目隠しの役割もありました。", triviaEn: "Originally it also served to block dust and provide privacy when going out." },
+            { id: "hanfu9", img: "hanfu.png", titleJa: "9. 宋制漢服（Sòngzhì Hànfú）", titleEn: "9. Song Dynasty Hanfu",
+              shortJa: "落ち着いた色合いとシンプルなシルエット。上品です。", shortEn: "Calm colors and simple elegant silhouette.",
+              historyJa: "宋の時代は控えめで洗練された美学が好まれました。服装も直線的で上品なデザインが多いです。", historyEn: "The Song Dynasty favored restrained and refined aesthetics. Clothing tended to be simple and elegant.",
+              highlightJa: "派手さは控えめですが、上品で知性的な印象に仕上がります。", highlightEn: "Understated but creates an elegant and intellectual impression.",
+              triviaJa: "宋制は「復元された漢服」の中でも特に人気の高い系統の一つです。", triviaEn: "Song-style is one of the most popular systems in modern hanfu revival." }
+        ];
+
+        function createCard(item) {
+            return `
+                <article class="card" onclick="openModal('${item.id}')">
+                    <div class="card-img"><img src="${item.img}" alt="${item.titleJa}"></div>
+                    <div class="card-body">
+                        <h3><span class="lang-ja">${item.titleJa}</span><span class="lang-en">${item.titleEn}</span></h3>
+                        ${item.priceJa ? `<p class="price"><span class="lang-ja">${item.priceJa}</span><span class="lang-en">${item.priceEn}</span></p>` : ''}
+                        <p><span class="lang-ja">${item.shortJa}</span><span class="lang-en">${item.shortEn}</span></p>
+                        <span class="click-hint lang-ja">▶ クリックで詳しく見る</span>
+                        <span class="click-hint lang-en">▶ Click for details</span>
+                    </div>
+                </article>
+            `;
+        }
+
+        document.getElementById('spots-grid').innerHTML = spotsData.map(item => createCard(item)).join('');
+        document.getElementById('food-grid').innerHTML = foodData.map(item => createCard(item)).join('');
+        document.getElementById('hanfu-grid').innerHTML = hanfuData.map(item => createCard(item)).join('');
+
+        const allData = [...spotsData, ...foodData, ...hanfuData];
+
+        function openModal(id) {
+            const data = allData.find(d => d.id === id);
+            if (!data) return;
+            const isEn = document.body.classList.contains('en');
+            document.getElementById('modalContent').innerHTML = `
+                <button class="modal-close" onclick="closeModal(event)">×</button>
+                <h2>${isEn ? data.titleEn : data.titleJa}</h2>
+                <h3>${isEn ? "Background" : "背景・歴史"}</h3>
+                <p>${isEn ? data.historyEn : data.historyJa}</p>
+                <h3>${isEn ? "Highlights" : "見どころ・特徴"}</h3>
+                <p>${isEn ? data.highlightEn : data.highlightJa}</p>
+                <h3>${isEn ? "Fun Fact" : "豆知識"}</h3>
+                <p>${isEn ? data.triviaEn : data.triviaJa}</p>
+            `;
+            document.getElementById('modal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal(e) {
+            if (e.target.id === 'modal' || e.target.classList.contains('modal-close')) {
+                document.getElementById('modal').classList.remove('active');
+                document.body.style.overflow = '';
+            }
+        }
+
+        function setLang(lang) {
+            if (lang === 'en') document.body.classList.add('en');
+            else document.body.classList.remove('en');
+            document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            if (window.updateMapPopups) window.updateMapPopups();
+        }
+
+        window.addEventListener('load', function() {
+            const map = L.map('map').setView([31.23, 121.48], 12);
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 19, attribution: '© Esri'
+            }).addTo(map);
+
+            const spots = [
+                { nameJa: "01. 外灘", nameEn: "01. The Bund", lat: 31.2380, lng: 121.4861 },
+                { nameJa: "02. 陸家嘴", nameEn: "02. Lujiazui", lat: 31.2356, lng: 121.5079 },
+                { nameJa: "03. 上海ディズニー", nameEn: "03. Shanghai Disneyland", lat: 31.1440, lng: 121.6570 },
+                { nameJa: "04. 豫園", nameEn: "04. Yu Garden", lat: 31.2272, lng: 121.4921 },
+                { nameJa: "05. 安福路", nameEn: "05. Anfu Road", lat: 31.2155, lng: 121.4450 },
+                { nameJa: "06. 田子坊", nameEn: "06. Tianzifang", lat: 31.2105, lng: 121.4665 },
+                { nameJa: "07. 上海博物館", nameEn: "07. Shanghai Museum", lat: 31.2303, lng: 121.4706 },
+                { nameJa: "08. 静安寺", nameEn: "08. Jing'an Temple", lat: 31.2235, lng: 121.4453 }
+            ];
+
+            const markers = [];
+            spots.forEach(spot => {
+                const marker = L.marker([spot.lat, spot.lng]).addTo(map);
+                markers.push({ marker, spot });
+            });
+
+            window.updateMapPopups = function() {
+                const isEn = document.body.classList.contains('en');
+                markers.forEach(item => item.marker.bindPopup(isEn ? item.spot.nameEn : item.spot.nameJa));
+            };
+            updateMapPopups();
+            setTimeout(() => map.invalidateSize(), 300);
+        });
+    </script>
+</body>
+</html>
